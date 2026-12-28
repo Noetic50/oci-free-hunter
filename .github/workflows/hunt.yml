@@ -16,7 +16,7 @@ concurrency:
 jobs:
   hunt:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - name: Checkout hunter
         uses: actions/checkout@v4
@@ -40,4 +40,4 @@ jobs:
           NTFY_URL: ${{ secrets.NTFY_URL }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
           OCI_REGION: ap-mumbai-1
-        run: python oci_hunter.py --max-minutes 7.0 --interval-sec 75
+        run: python oci_hunter.py --max-minutes 8.5 --interval-sec 100

@@ -138,8 +138,8 @@ def try_launch(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--max-minutes", type=float, default=7.0, help="Max runtime in minutes (0 = infinite loop)")
-    parser.add_argument("--interval-sec", type=int, default=75, help="Seconds between launch API calls (>= 65 recommended)")
+    parser.add_argument("--max-minutes", type=float, default=8.5, help="Max runtime in minutes (0 = infinite loop)")
+    parser.add_argument("--interval-sec", type=int, default=100, help="Seconds between launch API calls (>= 95 avoids 429)")
     args = parser.parse_args()
 
     cfg = load_oci_config()
@@ -154,6 +154,7 @@ def main() -> int:
 
     deadline = None if args.max_minutes <= 0 else (time.monotonic() + args.max_minutes * 60.0)
     attempt = 0
+    prefer_amd_next = False
 
     while True:
         attempt += 1
@@ -165,7 +166,7 @@ def main() -> int:
             print("[OK] Ampere VM already provisioned in your tenancy! Stopping hunter.")
             return 0
 
-        want_amd = (not has_amd) and (attempt % 2 == 0)
+        want_amd = (not has_amd) and prefer_amd_next
         if want_amd:
             ok, msg = try_launch(
                 compute,
@@ -181,6 +182,7 @@ def main() -> int:
             print(f"[Attempt {attempt} | AMD] {msg}")
             if ok:
                 notify_user("Oracle Cloud AMD starter VM (E2.1.Micro) just launched! Check OCI Console for your IP.")
+                prefer_amd_next = False
         else:
             ok, msg = try_launch(
                 compute,
@@ -200,10 +202,17 @@ def main() -> int:
                 notify_user("Oracle Cloud AMPERE VM (2 OCPU / 12 GB) just launched! Check OCI Console for your IP.")
                 return 0
 
-        if deadline is not None and time.monotonic() + args.interval_sec >= deadline:
+        hit_429 = "HTTP 429" in msg
+        if not hit_429 and not has_amd:
+            prefer_amd_next = not want_amd
+        elif has_amd:
+            prefer_amd_next = False
+
+        wait_sec = max(120, args.interval_sec) if hit_429 else max(90, args.interval_sec)
+        if deadline is not None and time.monotonic() + wait_sec >= deadline:
             print("[INFO] Run window finished; next scheduled run will continue hunting.")
             return 0
-        time.sleep(max(65, args.interval_sec))
+        time.sleep(wait_sec)
 
 
 if __name__ == "__main__":
