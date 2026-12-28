@@ -2,8 +2,8 @@ name: OCI Always Free Hunter
 
 on:
   schedule:
-    # Public repo gets unlimited free GitHub Actions minutes (0 private quota used)
-    - cron: '*/15 * * * *'
+    # Off-peak minutes avoid GitHub's crowded :00/:15/:30/:45 global cron queue
+    - cron: '7,23,39,53 * * * *'
   workflow_dispatch:
 
 permissions:
